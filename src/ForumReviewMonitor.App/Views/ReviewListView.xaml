@@ -1,0 +1,38 @@
+<UserControl x:Class="ForumReviewMonitor.App.Views.ReviewListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             SizeChanged="ContentSizeChanged">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="启动后监控所有已保存的论坛。列表显示当前论坛的待处理项，右键复制标题，双击打开审核项。" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <StackPanel Orientation="Horizontal" Margin="0" DockPanel.Dock="Left">
+        <Button Content="第一页" Click="ReviewPageClick" Tag="first" x:Name="ReviewFirst" />
+        <Button Content="上一页" Click="ReviewPageClick" Tag="-1" x:Name="ReviewPrev" />
+        <TextBlock x:Name="ReviewPageText" VerticalAlignment="Center" Margin="4,0,12,0" />
+        <Button Content="下一页" Click="ReviewPageClick" Tag="1" x:Name="ReviewNext" />
+        <Button Content="最后一页" Click="ReviewPageClick" Tag="last" x:Name="ReviewLast" />
+      </StackPanel>
+    </DockPanel>
+    <DataGrid SizeChanged="ContentSizeChanged" x:Name="ReviewGrid" LoadingRow="ReviewRowLoaded" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="28" MouseDoubleClick="RowDoubleClick" EnableRowVirtualization="True" ColumnHeaderHeight="28" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <DataGrid.CellStyle>
+        <Style TargetType="DataGridCell">
+          <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+      </DataGrid.CellStyle>
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="110" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="标题" Binding="{Binding Title}" Width="*">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource CenteredGridText}">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+              <Setter Property="ToolTip" Value="{Binding Title}" />
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+        <DataGridTextColumn Header="作者" Binding="{Binding Author}" Width="115" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="提交时间" Binding="{Binding CreatedText}" Width="145" ElementStyle="{StaticResource CenteredGridText}" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

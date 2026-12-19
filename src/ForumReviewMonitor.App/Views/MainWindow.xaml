@@ -1,0 +1,78 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:ForumReviewMonitor.App.Views"
+        xmlns:infra="clr-namespace:ForumReviewMonitor.App.Infrastructure"
+        x:Class="ForumReviewMonitor.App.Views.MainWindow"
+        Title="Discourse 论坛审核助手"
+        Width="1100" Height="634" MinWidth="1040" MinHeight="630"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}" FontFamily="Microsoft YaHei UI" FontSize="13"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel Margin="16,8,16,12">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" CornerRadius="10" Padding="16,8" Margin="0,0,0,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Image Width="34" Height="34" Margin="0,0,10,0" Source="{x:Static infra:AppMetadata.LogoImage}" RenderOptions.BitmapScalingMode="HighQuality" />
+          <TextBlock Text="Discourse 论坛审核助手" Foreground="{DynamicResource HeadingTextBrush}" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Text="{x:Static infra:AppMetadata.VersionTag}" Foreground="{DynamicResource MutedTextBrush}" Margin="10,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" x:Name="ForumControls" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="当前论坛" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <ComboBox x:Name="ProfileBox" SelectionChanged="ForumChanged" Width="252" Height="30" Padding="7,0" VerticalContentAlignment="Center" Margin="0,0,8,0" AutomationProperties.Name="当前论坛" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+          <Button x:Name="AddForumButton" Content="新增" Click="AddForumClick" Padding="12,4" />
+          <Button x:Name="DeleteForumButton" Content="删除" Click="DeleteForumClick" Padding="12,4" Margin="0" Foreground="{DynamicResource ErrorTextBrush}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="10" Margin="0,8,0,0">
+      <StackPanel>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.1*" />
+            <ColumnDefinition Width="1.15*" />
+            <ColumnDefinition Width=".85*" />
+            <ColumnDefinition Width="1.8*" />
+            <ColumnDefinition Width="1.8*" />
+            <ColumnDefinition Width="1.1*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="StatusText" Text="监控：已停止" FontWeight="SemiBold" />
+          <TextBlock Grid.Column="1" x:Name="CheckStateText" Text="检查：尚未检查" />
+          <TextBlock Grid.Column="2" x:Name="CountText" Text="待审核：—" />
+          <TextBlock Grid.Column="3" x:Name="LastText" Text="上次检查：—" />
+          <TextBlock Grid.Column="4" x:Name="SuccessText" Text="上次成功：—" />
+          <TextBlock Grid.Column="5" x:Name="NextText" Text="下次检查：—" />
+        </Grid>
+        <TextBlock x:Name="FeedbackText" Text="请先填写凭据并验证认证。配置保存在程序旁的 data 目录。" TextWrapping="NoWrap" Foreground="{DynamicResource MutedTextBrush}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+      </StackPanel>
+    </Border>
+    <Grid x:Name="NavigationLayout" SizeChanged="NavigationSizeChanged">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <TabControl x:Name="MainTabs" Background="{DynamicResource SurfaceBrush}" Padding="12" Grid.Row="1">
+        <TabItem Header="待审核列表" Height="38">
+          <views:ReviewListView x:Name="ReviewListTabView" />
+        </TabItem>
+        <TabItem Header="统计看板" Height="38">
+          <views:StatisticsView x:Name="StatisticsTabView" />
+        </TabItem>
+        <TabItem Header="设置" Height="38">
+          <views:SettingsView x:Name="SettingsTabView" />
+        </TabItem>
+        <TabItem x:Name="LogTab" Header="运行日志" Height="38">
+          <views:LogsView x:Name="LogsTabView" />
+        </TabItem>
+      </TabControl>
+      <StackPanel x:Name="ActionBar" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+        <Button x:Name="StartButton" Content="启动监控" Click="ToggleMonitorClick" ToolTip="启动或停止所有已保存论坛的监控" Background="#2563EB" Foreground="White" Height="38" Width="140" Margin="0,0,8,0" />
+        <Button x:Name="CheckButton" Content="立即检查" Click="CheckClick" Height="38" Width="140" Margin="0,0,8,0" />
+        <Button Content="打开审核页面" Click="ReviewClick" Height="38" Width="140" Margin="0" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</Window>

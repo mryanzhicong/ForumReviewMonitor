@@ -1,0 +1,12 @@
+<UserControl x:Class="ForumReviewMonitor.App.Views.LogsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+      <Button Content="复制日志" Click="CopyLogsClick" />
+      <Button Content="导出全部日志" Click="ExportLogsClick" />
+      <CheckBox x:Name="AutoScrollLogs" Content="自动滚动" IsChecked="True" VerticalAlignment="Center" Checked="LogFollowChanged" />
+    </StackPanel>
+    <TextBox x:Name="LogTextBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas, Microsoft YaHei UI" />
+  </DockPanel>
+</UserControl>

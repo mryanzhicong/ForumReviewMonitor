@@ -1,0 +1,112 @@
+<UserControl x:Class="ForumReviewMonitor.App.Views.StatisticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,8,8" Language="zh-CN">
+      <Button x:Name="ExportStatsButton" DockPanel.Dock="Right" Content="导出统计" Click="ExportStatsClick" Padding="14,5" Margin="0" ToolTip="将当前筛选结果导出为 JSON 或 CSV" />
+      <Button x:Name="ImportStatsButton" DockPanel.Dock="Right" Content="导入统计" Click="ImportStatsClick" Padding="14,5" Margin="0,0,8,0" ToolTip="从 JSON 或 CSV 预览并合并到当前论坛，写入前自动备份" />
+      <TextBlock Text="首次检测日期" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <DatePicker x:Name="StatsFrom" Width="125" SelectedDateChanged="StatsDateChanged" VerticalAlignment="Center" AutomationProperties.Name="起始日期" />
+      <TextBlock Text="至" VerticalAlignment="Center" Margin="8,0" />
+      <DatePicker x:Name="StatsTo" Width="125" SelectedDateChanged="StatsDateChanged" VerticalAlignment="Center" AutomationProperties.Name="结束日期" Margin="0,0,12,0"/>
+      <Button Content="近 7 天" Click="StatsPeriodClick" Tag="7" Padding="12,5" />
+      <Button Content="近 30 天" Click="StatsPeriodClick" Tag="30" Padding="12,5" />
+      <Button Content="全部" Click="StatsPeriodClick" Tag="0" Padding="12,5" />
+      <TextBlock x:Name="StatsRangeError" Foreground="{DynamicResource ErrorTextBrush}" VerticalAlignment="Center" />
+    </DockPanel>
+    <UniformGrid DockPanel.Dock="Top" Columns="6" Margin="0,0,8,8">
+      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,8,0">
+        <StackPanel>
+          <TextBlock x:Name="StatsTotalText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource HeadingTextBrush}" />
+          <TextBlock Text="首次检测" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,8,0">
+        <StackPanel>
+          <TextBlock x:Name="StatsCompletedText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource SuccessTextBrush}" />
+          <TextBlock Text="已完成审核" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,8,0">
+        <StackPanel>
+          <TextBlock x:Name="StatsPendingText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" />
+          <TextBlock Text="进行中" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,8,0">
+        <StackPanel>
+          <TextBlock x:Name="StatsAvgText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource HeadingTextBrush}" />
+          <TextBlock Text="平均耗时" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,8,0">
+        <StackPanel>
+          <TextBlock x:Name="StatsMedianText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource HeadingTextBrush}" />
+          <TextBlock Text="中位耗时" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+        <StackPanel>
+          <TextBlock x:Name="StatsLongestText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ErrorTextBrush}" />
+          <TextBlock Text="待审最久" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+    </UniformGrid>
+    <Grid DockPanel.Dock="Top" Margin="0,0,8,8">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="46*" /><ColumnDefinition Width="54*" /></Grid.ColumnDefinitions>
+      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,8,0">
+        <StackPanel>
+          <DockPanel>
+            <TextBlock Text="新增审核项趋势" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource HeadingTextBrush}" />
+            <TextBlock x:Name="TrendScale" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" />
+          </DockPanel>
+          <UniformGrid x:Name="TrendPanel" Rows="1" Height="57" Margin="0,4,0,0" />
+          <DockPanel>
+            <TextBlock x:Name="TrendStart" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" />
+            <TextBlock x:Name="TrendEnd" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" HorizontalAlignment="Right" />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8">
+        <StackPanel>
+          <TextBlock Text="审核耗时分布" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource HeadingTextBrush}" />
+          <UniformGrid x:Name="DistributionPanel" Columns="2" Margin="0,8,0,0" />
+          <TextBlock Text="从发帖算至完成，缺失时从进入审核或首次检测算起。完成时间优先取服务端。" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <DataGrid x:Name="StatsGrid" Margin="0,0,8,0" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="28" ColumnHeaderHeight="28">
+      <DataGrid.CellStyle>
+        <Style TargetType="DataGridCell">
+          <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+      </DataGrid.CellStyle>
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="56" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="78" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="标题" Binding="{Binding Title}" Width="*" MinWidth="96">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource CenteredGridText}">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+              <Setter Property="ToolTip" Value="{Binding Title}" />
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+        <DataGridTextColumn Header="作者" Binding="{Binding Author}" Width="74">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource CenteredGridText}">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+              <Setter Property="ToolTip" Value="{Binding Author}" />
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+        <DataGridTextColumn Header="发帖时间" Binding="{Binding PostCreatedText}" Width="120" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="进入审核" Binding="{Binding QueuedText}" Width="120" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="检测到" Binding="{Binding DetectedText}" Width="120" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="处理完成" Binding="{Binding CompletedText}" Width="120" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="来源" Binding="{Binding CompletionSourceText}" Width="62" ElementStyle="{StaticResource CenteredGridText}" />
+        <DataGridTextColumn Header="耗时" Binding="{Binding DurationText}" Width="91" ElementStyle="{StaticResource CenteredGridText}" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

@@ -1,0 +1,18 @@
+<Window x:Class="ForumReviewMonitor.App.Views.AddForumDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="新增论坛"
+        Width="440"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Microsoft YaHei UI"
+        FontSize="13">
+  <StackPanel Margin="20">
+    <TextBlock Text="Discourse 论坛地址（HTTPS，可包含子目录）" />
+    <TextBox x:Name="UrlBox" Text="https://" Margin="0,12,0,16" />
+    <Button Content="添加论坛" IsDefault="True" HorizontalAlignment="Right" Margin="0" Click="AddClick" />
+  </StackPanel>
+</Window>

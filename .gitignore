@@ -1,9 +1,7 @@
-bin/
-obj/
+**/bin/
+**/obj/
 dist/
 data/
-Tests/**/bin/
-Tests/**/obj/
 .vs/
 *.user
 *.suo

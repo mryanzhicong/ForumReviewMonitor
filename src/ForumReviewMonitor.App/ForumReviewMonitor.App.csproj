@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>ForumReviewMonitor</AssemblyName>
+    <RootNamespace>ForumReviewMonitor.App</RootNamespace>
+    <ApplicationIcon>Assets/app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ForumReviewMonitor.Core\ForumReviewMonitor.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets/*.ico" />
+    <Resource Include="Assets/*.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ForumReviewMonitor.App.Tests" />
+  </ItemGroup>
+</Project>
