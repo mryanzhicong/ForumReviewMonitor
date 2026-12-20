@@ -300,13 +300,16 @@ internal sealed class MonitoringController : IDisposable
     public bool IsCommittingStats { get; private set; }
 
     // A modal file picker or preview may stay open indefinitely. Reserve the monitor only for I/O.
-    public async Task<T> RunStatsOperationAsync<T>(Func<CancellationToken, T> action, bool committing)
+    public Task<T> RunStatsOperationAsync<T>(Func<CancellationToken, T> action, bool committing, string? activity = null) =>
+        RunStatsTaskAsync(ct => Task.FromResult(action(ct)), committing, activity);
+
+    public async Task<T> RunStatsTaskAsync<T>(Func<CancellationToken, Task<T>> action, bool committing, string? activity = null)
     {
         if (IsExiting) throw new OperationCanceledException();
-        if (IsBusy) throw new InvalidOperationException("当前正在检查或处理其他操作，请在完成后重新导入。");
+        if (IsBusy) throw new InvalidOperationException("当前正在检查或处理其他操作，请在完成后重试。");
         IsBusy = true;
         IsCommittingStats = committing;
-        Activity = committing ? "备份并合并统计" : "读取统计";
+        Activity = activity ?? (committing ? "备份并合并统计" : "读取统计");
         using var source = new CancellationTokenSource();
         operation = committing ? null : source;
         try

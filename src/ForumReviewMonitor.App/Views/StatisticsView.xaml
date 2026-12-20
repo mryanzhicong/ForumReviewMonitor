@@ -3,15 +3,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,0,8,8" Language="zh-CN">
-      <Button x:Name="ExportStatsButton" DockPanel.Dock="Right" Content="导出统计" Click="ExportStatsClick" Padding="14,5" Margin="0" ToolTip="将当前筛选结果导出为 JSON 或 CSV" />
-      <Button x:Name="ImportStatsButton" DockPanel.Dock="Right" Content="导入统计" Click="ImportStatsClick" Padding="14,5" Margin="0,0,8,0" ToolTip="从 JSON 或 CSV 预览并合并到当前论坛，写入前自动备份" />
+      <Button x:Name="ExportStatsButton" DockPanel.Dock="Right" Content="导出统计" Click="ExportStatsClick" Padding="10,5" Margin="0" ToolTip="将当前筛选结果导出为 JSON 或 CSV" />
+      <Button x:Name="ImportStatsButton" DockPanel.Dock="Right" Content="导入统计" Click="ImportStatsClick" Padding="10,5" Margin="0,0,8,0" ToolTip="从 JSON 或 CSV 预览并合并到当前论坛，写入前自动备份" />
+      <Button x:Name="MaintenanceButton" DockPanel.Dock="Right" Content="维护 ▾" Padding="10,5" Margin="0,0,8,0" Click="MaintenanceClick" ToolTip="重新补查完成时间或管理本站备份">
+        <Button.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="重新补查完成时间" Click="RetryClick" />
+            <MenuItem Header="备份与恢复" Click="BackupsClick" />
+          </ContextMenu>
+        </Button.ContextMenu>
+      </Button>
       <TextBlock Text="首次检测日期" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <DatePicker x:Name="StatsFrom" Width="125" SelectedDateChanged="StatsDateChanged" VerticalAlignment="Center" AutomationProperties.Name="起始日期" />
+      <DatePicker x:Name="StatsFrom" Width="116" SelectedDateChanged="StatsDateChanged" VerticalAlignment="Center" AutomationProperties.Name="起始日期" />
       <TextBlock Text="至" VerticalAlignment="Center" Margin="8,0" />
-      <DatePicker x:Name="StatsTo" Width="125" SelectedDateChanged="StatsDateChanged" VerticalAlignment="Center" AutomationProperties.Name="结束日期" Margin="0,0,12,0"/>
-      <Button Content="近 7 天" Click="StatsPeriodClick" Tag="7" Padding="12,5" />
-      <Button Content="近 30 天" Click="StatsPeriodClick" Tag="30" Padding="12,5" />
-      <Button Content="全部" Click="StatsPeriodClick" Tag="0" Padding="12,5" />
+      <DatePicker x:Name="StatsTo" Width="116" SelectedDateChanged="StatsDateChanged" VerticalAlignment="Center" AutomationProperties.Name="结束日期" Margin="0,0,12,0"/>
+      <Button Content="近 7 天" Click="StatsPeriodClick" Tag="7" Padding="9,5" />
+      <Button Content="近 30 天" Click="StatsPeriodClick" Tag="30" Padding="9,5" />
+      <Button Content="全部" Click="StatsPeriodClick" Tag="0" Padding="9,5" />
       <TextBlock x:Name="StatsRangeError" Foreground="{DynamicResource ErrorTextBrush}" VerticalAlignment="Center" />
     </DockPanel>
     <UniformGrid DockPanel.Dock="Top" Columns="6" Margin="0,0,8,8">

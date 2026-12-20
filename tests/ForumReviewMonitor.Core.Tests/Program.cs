@@ -13,6 +13,11 @@ string tempDir = Path.Combine(Path.GetTempPath(), "ForumReviewMonitor.Core.Tests
 try
 {
     var store = new MonitorDataStore(tempDir);
+    SettingsRecoveryTests.Run(store, Assert);
+    ReminderTests.Run(store, Assert);
+    StatusTests.Run(store, Assert);
+    await BackfillTests.Run(store, Assert);
+    BackupTests.Run(store, Assert);
     await CoreTests.Run(store, Assert);
     await MonitorTests.Run(store, Assert);
     TransferTests.Run(store, Assert);

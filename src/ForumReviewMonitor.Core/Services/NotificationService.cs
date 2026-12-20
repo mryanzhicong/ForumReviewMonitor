@@ -32,7 +32,6 @@ public sealed class NotificationService(
         List<string> warnings,
         CancellationToken ct)
     {
-        var now = DateTimeOffset.UtcNow;
         int previous = state.Delivered.Values.Sum(ids => ids.Count);
         state.Prune(items);
         if (previous != state.Delivered.Values.Sum(ids => ids.Count))
@@ -41,6 +40,7 @@ public sealed class NotificationService(
         foreach (var (name, robot) in Channels(site))
         {
             ct.ThrowIfCancellationRequested();
+            var now = DateTimeOffset.UtcNow;
             var key = robot == null
                 ? name
                 : name + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(robot.Webhook)))[..16];
@@ -61,8 +61,9 @@ public sealed class NotificationService(
                 warnings.Add($"{name}推送失败，下次检查补发。");
                 continue;
             }
-            if (due.Count > 0) state.Mark(key, due, now);
-            if (late.Count > 0) state.Mark(lateKey, late, now);
+            var sentAt = DateTimeOffset.UtcNow;
+            if (due.Count > 0) state.Mark(key, due, sentAt);
+            if (late.Count > 0) state.Mark(lateKey, late, sentAt);
             deliveryStates.Save(site, state);
         }
     }

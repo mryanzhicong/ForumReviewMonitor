@@ -25,7 +25,7 @@
         <TextBlock x:Name="ConflictNote" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" />
         <TextBox x:Name="ConflictList" IsReadOnly="True" MaxHeight="80" Margin="0,6,0,0" TextWrapping="Wrap"
                  VerticalScrollBarVisibility="Auto" AutomationProperties.Name="冲突审核 ID" />
-        <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Text="按审核 ID 合并，保留最早检测时间，补全缺失字段和完成时间。已有的标题、作者和完成时间优先，耗时以服务端时间为准。不会删除本地记录。" />
+        <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Text="按审核 ID 合并，保留最早检测时间，补全缺失字段和完成时间。状态冲突优先采用较新的状态变更时间，同一时刻保留待审。耗时以服务端时间为准。不会删除本地记录。" />
         <TextBlock x:Name="BackupNote" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" />
         <StackPanel x:Name="LegacyPanel" Margin="0,14,0,0" Visibility="Collapsed">
           <TextBlock Text="旧版 CSV 没有论坛地址或时区。请核实来源，时间将按本机时区解释。" Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" />

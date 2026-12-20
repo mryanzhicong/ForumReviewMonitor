@@ -417,7 +417,7 @@ public partial class MainWindow : Window
         if (monitoring.IsExiting) return;
         if (monitoring.IsCommittingStats)
         {
-            Report("INFO", "正在备份并合并统计，请在完成后退出。");
+            Report("INFO", "正在保存统计数据，请在完成后退出。");
             return;
         }
         monitoring.BeginExit();

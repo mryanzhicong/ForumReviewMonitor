@@ -174,6 +174,17 @@ internal static class Program
                 var file = StatisticsTransfer.Read(reader, json);
                 Check(file.Records.Count == 1 && file.Forum == transferSite.BaseUri, $"filtered {(json ? "JSON" : "CSV")} file includes selected site and rows");
             }
+            var copy = new StatsBackup("example.db", DateTime.UtcNow, 4096, false);
+            var locked = new StatisticsBackupDialog(transferSite.BaseUri, [copy], true);
+            locked.Copies.SelectedIndex = 0;
+            Check(!locked.RestoreButton.IsEnabled, "statistics restore disabled while monitoring");
+            locked.Close();
+            var ready = new StatisticsBackupDialog(transferSite.BaseUri, [copy], false);
+            Check(!ready.RestoreButton.IsEnabled && ready.SiteName.Text == transferSite.BaseUri.AbsoluteUri, "backup manager identifies target and requires selection");
+            ready.Copies.SelectedIndex = 0;
+            Check(ready.RestoreButton.IsEnabled, "selected backup can be restored while stopped");
+            ready.Close();
+            Check(statsView.MaintenanceButton.ContextMenu!.Items.Count == 2, "retry and backups available from dashboard");
             var legacyPlan = importer.PreviewImport(transferSite, new StatisticsFile(null, visible));
             var preview = new StatisticsImportDialog(legacyPlan, "old.csv");
             Check(preview.Target.Text.Contains(transferSite.BaseUri.AbsoluteUri) && preview.Added.Text == "1" &&

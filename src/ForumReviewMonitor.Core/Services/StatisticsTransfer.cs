@@ -19,7 +19,9 @@ public static class StatisticsTransfer
     public const int MaxRecords = 100_000;
     private const string Format = "ForumReviewMonitor.Statistics";
     private const string LegacyHeader = "ID,类型,标题,作者,发帖时间,进入审核列表时间,检测到时间,处理完成时间,完成时间来源,耗时";
-    private const string Header = LegacyHeader + ",本地观察完成时间,服务端完成时间,补查次数,论坛地址";
+    private const string SiteHeader = LegacyHeader + ",本地观察完成时间,服务端完成时间,补查次数,论坛地址";
+    private const string StatusHeader = SiteHeader + ",状态更新时间";
+    private const string Header = StatusHeader + ",完成前最后待审时间";
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -33,10 +35,12 @@ public static class StatisticsTransfer
     // Explicit field list keeps settings, credentials and derived display strings out of the file.
     private sealed record Envelope(string Format, int Version, string Forum, JsonElement Records);
     private sealed record Row(long Id, string Type, string Title, string Author, string? PostCreatedAt,
-        string? ReviewQueuedAt, string FirstSeen, string? CompletedAt, string? ServerCompletedAt, int BackfillAttempts)
+        string? ReviewQueuedAt, string FirstSeen, string? CompletedAt, string? ServerCompletedAt,
+        int BackfillAttempts, string? LastStatusAt = null, string? LastPendingAt = null)
     {
         public static Row From(ReviewStatsRecord r) => new(r.Id, r.Type, r.Title, r.Author, Iso(r.PostCreatedAt),
-            Iso(r.ReviewQueuedAt), Iso(r.FirstSeen)!, Iso(r.CompletedAt), Iso(r.ServerCompletedAt), r.BackfillAttempts);
+            Iso(r.ReviewQueuedAt), Iso(r.FirstSeen)!, Iso(r.CompletedAt), Iso(r.ServerCompletedAt),
+            r.BackfillAttempts, Iso(r.LastStatusAt), Iso(r.LastPendingAt));
 
         public ReviewStatsRecord ToRecord(int number, bool legacy = false)
         {
@@ -55,7 +59,7 @@ public static class StatisticsTransfer
                 FirstSeen = Time(FirstSeen) ?? throw new InvalidOperationException($"第 {number} 条统计记录缺少检测时间。"),
                 PostCreatedAt = Time(PostCreatedAt), ReviewQueuedAt = Time(ReviewQueuedAt),
                 CompletedAt = Time(CompletedAt), ServerCompletedAt = Time(ServerCompletedAt),
-                BackfillAttempts = BackfillAttempts
+                BackfillAttempts = BackfillAttempts, LastStatusAt = Time(LastStatusAt), LastPendingAt = Time(LastPendingAt)
             };
             Validate(record, number);
             return record;
@@ -110,7 +114,7 @@ public static class StatisticsTransfer
                 WriteLine(output, r.Id.ToString(Invariant), r.Type, r.Title, r.Author,
                     r.PostCreatedAt, r.ReviewQueuedAt, r.FirstSeen, r.ServerCompletedAt ?? r.CompletedAt,
                     row.CompletionSourceText, row.DurationText, r.CompletedAt, r.ServerCompletedAt,
-                    r.BackfillAttempts.ToString(Invariant), origin);
+                    r.BackfillAttempts.ToString(Invariant), origin, r.LastStatusAt, r.LastPendingAt);
                 if (output.GetStringBuilder().Length > MaxCharacters) throw TooLarge();
             }
         }
@@ -184,7 +188,9 @@ public static class StatisticsTransfer
         if (!rows.MoveNext()) throw new InvalidOperationException("CSV 文件为空。");
         var header = rows.Current;
         bool legacy = header.SequenceEqual(LegacyHeader.Split(','));
-        if (!legacy && !header.SequenceEqual(Header.Split(',')))
+        bool hasPending = header.SequenceEqual(Header.Split(','));
+        bool hasStatus = hasPending || header.SequenceEqual(StatusHeader.Split(','));
+        if (!legacy && !hasStatus && !header.SequenceEqual(SiteHeader.Split(',')))
             throw new InvalidOperationException("CSV 表头不匹配，请选择本程序导出的统计文件。");
 
         Uri? origin = null;
@@ -209,7 +215,8 @@ public static class StatisticsTransfer
                     throw new InvalidOperationException($"第 {number} 条统计记录的补查次数无效。");
             }
             var row = new Row(id, Field(1), Field(2), Field(3), Optional(4), Optional(5), c[6],
-                legacy ? Optional(7) : Optional(10), legacy ? (c[8] == "服务端" ? Optional(7) : null) : Optional(11), attempts);
+                legacy ? Optional(7) : Optional(10), legacy ? (c[8] == "服务端" ? Optional(7) : null) : Optional(11),
+                attempts, hasStatus ? Optional(14) : null, hasPending ? Optional(15) : null);
             var record = row.ToRecord(number, legacy);
             if (c[8] != record.CompletionSourceText || (!legacy && Optional(7) != (row.ServerCompletedAt ?? row.CompletedAt)))
                 throw new InvalidOperationException($"第 {number} 条统计记录的完成时间与来源不一致。");
@@ -228,7 +235,7 @@ public static class StatisticsTransfer
             var row = new List<string>();
             while (true)
             {
-                if (row.Count >= 14) throw new InvalidOperationException("CSV 列数过多。");
+                if (row.Count >= 16) throw new InvalidOperationException("CSV 列数过多。");
                 if (i < text.Length && text[i] == '"')
                 {
                     var field = new StringBuilder();

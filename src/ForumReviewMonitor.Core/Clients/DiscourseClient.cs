@@ -91,7 +91,7 @@ public sealed class DiscourseClient : IDisposable
         using var request = CreateRequest(settings, new Uri(settings.BaseUri, $"review/{id}.json"));
         using var response = await client.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"读取审核项 #{id} 的详情失败（HTTP {(int)response.StatusCode}）。");
+            throw new HttpRequestException($"读取审核项 #{id} 的详情失败（HTTP {(int)response.StatusCode}）。", null, response.StatusCode);
         string body = await response.Content.ReadAsStringAsync(ct);
         return ReviewParser.ParseCompletionTime(body, id);
     }

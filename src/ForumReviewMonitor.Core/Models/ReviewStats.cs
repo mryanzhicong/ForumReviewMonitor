@@ -15,7 +15,12 @@ public sealed class ReviewStatsRecord
     public DateTimeOffset FirstSeen { get; set; }
     public DateTimeOffset? CompletedAt { get; set; } // 首次观察到已完成的时间
     public DateTimeOffset? ServerCompletedAt { get; set; }
+    // Timestamp of the locally observed status, independent of the first sighting and server history.
+    public DateTimeOffset? LastStatusAt { get; set; }
+    // For a completed row, distinguish the last pending observation from a prior review cycle.
+    public DateTimeOffset? LastPendingAt { get; set; }
     public int BackfillAttempts { get; set; }
+    public DateTimeOffset? RetryAfter { get; set; }
 
     public DateTimeOffset? EffectiveCompletedAt => ServerCompletedAt ?? CompletedAt;
     public TimeSpan? Duration => EffectiveCompletedAt is DateTimeOffset done ? done - (PostCreatedAt ?? ReviewQueuedAt ?? FirstSeen) : null;
@@ -55,7 +60,11 @@ public sealed class ReviewStats
             }
             else if (record.CompletedAt == null)
             {
+                record.LastPendingAt = record.LastStatusAt;
                 record.CompletedAt = now;
+                record.LastStatusAt = now;
+                record.BackfillAttempts = 0;
+                record.RetryAfter = null;
                 newlyCompleted.Add(record);
                 changed?.Add(record);
             }
@@ -64,7 +73,8 @@ public sealed class ReviewStats
         {
             if (map.TryGetValue(item.Id, out var record))
             {
-                if (record.CompletedAt == null && record.Type == item.Type && record.Title == item.Title &&
+                if (record.CompletedAt == null && record.LastStatusAt.HasValue &&
+                    record.Type == item.Type && record.Title == item.Title &&
                     record.Author == item.Author && (record.ReviewQueuedAt != null || item.CreatedAt == null) &&
                     (record.PostCreatedAt != null || item.PostCreatedAt == null))
                     continue;
@@ -73,9 +83,12 @@ public sealed class ReviewStats
                 record.Author = item.Author;
                 record.ReviewQueuedAt ??= item.CreatedAt;
                 record.PostCreatedAt ??= item.PostCreatedAt;
+                if (record.CompletedAt != null || record.LastStatusAt == null) record.LastStatusAt = now;
+                record.LastPendingAt = null;
                 record.CompletedAt = null;
                 record.ServerCompletedAt = null;
                 record.BackfillAttempts = 0;
+                record.RetryAfter = null;
             }
             else
             {
@@ -87,7 +100,8 @@ public sealed class ReviewStats
                     Author = item.Author,
                     ReviewQueuedAt = item.CreatedAt,
                     PostCreatedAt = item.PostCreatedAt,
-                    FirstSeen = now
+                    FirstSeen = now,
+                    LastStatusAt = now
                 };
                 Records.Add(record);
                 map.Add(item.Id, record);

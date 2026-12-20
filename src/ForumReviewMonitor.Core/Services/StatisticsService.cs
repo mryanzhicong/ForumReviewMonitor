@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using ForumReviewMonitor.Core.Clients;
@@ -51,12 +53,22 @@ public sealed class StatisticsService(DiscourseClient forum, ReviewStatsReposito
                 .ToHashSet();
             overdue.AddRange(items.Where(i => ids.Contains(i.Id)));
         }
-        statsRepository.SaveChanges(site, changes);
+        statsRepository.SaveObservation(site, changes, now, items.Count > 0);
         return overdue;
+    }
+
+    public async Task<int> RetryMissingAsync(Settings site, List<string> warnings, CancellationToken ct)
+    {
+        site.ValidateAuthentication();
+        ct.ThrowIfCancellationRequested();
+        int requeued = statsRepository.RequeueBackfill(site);
+        await BackfillAsync(site, warnings, ct);
+        return requeued;
     }
 
     public async Task BackfillAsync(Settings site, List<string> warnings, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var batch = statsRepository.LoadBackfillBatch(site);
         if (batch.Count == 0) return;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -65,20 +77,38 @@ public sealed class StatisticsService(DiscourseClient forum, ReviewStatsReposito
         foreach (var row in batch)
         {
             if (timeout.IsCancellationRequested) break;
+            row.RetryAfter = null;
+            attempted.Add(row);
             try
             {
                 row.ServerCompletedAt = await forum.FetchCompletionTimeAsync(site, row.Id, timeout.Token);
             }
-            catch (Exception) when (!ct.IsCancellationRequested)
+            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
             {
-                // Keep the local observation.
+                // A missing item uses the same bounded retry budget as a missing history.
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested &&
+                ex is HttpRequestException or OperationCanceledException or System.IO.IOException)
+            {
+                row.RetryAfter = DateTimeOffset.UtcNow.AddMinutes(15);
+                if (ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests })
+                {
+                    warnings.Add("详情请求被拒绝或限流，已暂停本轮补查，请检查认证和访问频率。");
+                    break;
+                }
+                continue;
+            }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+            {
+                // A malformed individual detail must not discard earlier successful lookups.
             }
             row.BackfillAttempts++;
-            attempted.Add(row);
         }
         ct.ThrowIfCancellationRequested();
         statsRepository.SaveChanges(site, attempted);
-        int missing = attempted.Count(r => r.ServerCompletedAt == null);
+        int deferred = attempted.Count(r => r.RetryAfter != null);
+        if (deferred > 0) warnings.Add($"{deferred} 项请求暂时失败，15 分钟后可自动重试，未扣减补查次数。");
+        int missing = attempted.Count(r => r.ServerCompletedAt == null && r.RetryAfter == null);
         if (missing > 0) warnings.Add($"{missing} 项暂缺服务器完成时间，保留本地观察时间。");
     }
 }

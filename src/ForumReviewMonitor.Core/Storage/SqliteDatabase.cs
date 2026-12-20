@@ -59,21 +59,27 @@ public sealed class SqliteDatabase
         using var command = connection.CreateCommand();
         command.CommandText = """
             PRAGMA journal_mode=WAL;
-            CREATE TABLE IF NOT EXISTS delivered (channel TEXT NOT NULL, reviewable_id INTEGER NOT NULL, PRIMARY KEY (channel, reviewable_id));
+            CREATE TABLE IF NOT EXISTS delivered (channel TEXT NOT NULL, reviewable_id INTEGER NOT NULL, sent_at TEXT NULL, PRIMARY KEY (channel, reviewable_id));
             CREATE TABLE IF NOT EXISTS reminders (channel TEXT PRIMARY KEY, sent_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS review_stats (
               id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL,
               post_created_at TEXT NULL, review_queued_at TEXT NULL, first_seen TEXT NOT NULL,
               completed_observed_at TEXT NULL, server_completed_at TEXT NULL,
-              backfill_attempts INTEGER NOT NULL DEFAULT 0);
+              backfill_attempts INTEGER NOT NULL DEFAULT 0, last_status_at TEXT NULL, retry_after TEXT NULL, last_pending_at TEXT NULL);
             """;
         command.ExecuteNonQuery();
-        command.CommandText = "SELECT 1 FROM pragma_table_info('review_stats') WHERE name='backfill_attempts'";
-        if (command.ExecuteScalar() == null)
+        void AddColumn(string table, string name, string definition)
         {
-            command.CommandText = "ALTER TABLE review_stats ADD COLUMN backfill_attempts INTEGER NOT NULL DEFAULT 0";
+            command.CommandText = $"SELECT 1 FROM pragma_table_info('{table}') WHERE name='{name}'";
+            if (command.ExecuteScalar() != null) return;
+            command.CommandText = $"ALTER TABLE {table} ADD COLUMN {name} {definition}";
             command.ExecuteNonQuery();
         }
+        AddColumn("delivered", "sent_at", "TEXT NULL");
+        AddColumn("review_stats", "backfill_attempts", "INTEGER NOT NULL DEFAULT 0");
+        AddColumn("review_stats", "last_status_at", "TEXT NULL");
+        AddColumn("review_stats", "retry_after", "TEXT NULL");
+        AddColumn("review_stats", "last_pending_at", "TEXT NULL");
         command.CommandText = """
             CREATE INDEX IF NOT EXISTS pending_rows ON review_stats(id) WHERE completed_observed_at IS NULL;
             CREATE INDEX IF NOT EXISTS retry_rows ON review_stats(completed_observed_at,id)

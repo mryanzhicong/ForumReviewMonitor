@@ -28,7 +28,25 @@ public partial class StatisticsView : UserControl
 
     public void SetImportEnabled(bool enabled)
     {
-        if (ImportStatsButton != null) ImportStatsButton.IsEnabled = enabled;
+        ImportStatsButton.IsEnabled = MaintenanceButton.IsEnabled = enabled;
+    }
+
+    private void MaintenanceClick(object sender, RoutedEventArgs e)
+    {
+        var menu = MaintenanceButton.ContextMenu!;
+        menu.PlacementTarget = MaintenanceButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private async void RetryClick(object sender, RoutedEventArgs e)
+    {
+        if (Transfer != null) await Transfer.RetryAsync(Window.GetWindow(this));
+    }
+
+    private async void BackupsClick(object sender, RoutedEventArgs e)
+    {
+        if (Transfer != null) await Transfer.ManageBackupsAsync(Window.GetWindow(this));
     }
 
     public void SetStats(ReviewStats newStats)

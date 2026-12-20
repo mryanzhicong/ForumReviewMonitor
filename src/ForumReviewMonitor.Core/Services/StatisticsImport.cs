@@ -37,7 +37,7 @@ public sealed class StatsImportPlan
                 item.Type == null || item.Title == null || item.Author == null || item.BackfillAttempts < 0)
                 throw new InvalidOperationException("统计文件包含无效的记录，请检查后重新导入。");
 
-            var incoming = Row.From(item);
+            var incoming = Row.From(item) with { RetryAfter = null };
             if (incoming.CompletedAt == null && incoming.ServerCompletedAt != null)
                 incoming = incoming with { CompletedAt = incoming.ServerCompletedAt };
             if (merged.TryGetValue(item.Id, out var existing))
@@ -69,16 +69,19 @@ public sealed class StatsImportPlan
     // Keep the preview independent of the caller's mutable file and dashboard records.
     private sealed record Row(long Id, string Type, string Title, string Author, DateTimeOffset? PostCreatedAt,
         DateTimeOffset? ReviewQueuedAt, DateTimeOffset FirstSeen, DateTimeOffset? CompletedAt,
-        DateTimeOffset? ServerCompletedAt, int BackfillAttempts)
+        DateTimeOffset? ServerCompletedAt, int BackfillAttempts, DateTimeOffset? LastStatusAt,
+        DateTimeOffset? RetryAfter, DateTimeOffset? LastPendingAt)
     {
         public static Row From(ReviewStatsRecord r) => new(r.Id, r.Type, r.Title, r.Author, r.PostCreatedAt,
-            r.ReviewQueuedAt, r.FirstSeen, r.CompletedAt, r.ServerCompletedAt, r.BackfillAttempts);
+            r.ReviewQueuedAt, r.FirstSeen, r.CompletedAt, r.ServerCompletedAt, r.BackfillAttempts,
+            r.LastStatusAt, r.RetryAfter, r.LastPendingAt);
 
         public ReviewStatsRecord ToRecord() => new()
         {
             Id = Id, Type = Type, Title = Title, Author = Author, PostCreatedAt = PostCreatedAt,
             ReviewQueuedAt = ReviewQueuedAt, FirstSeen = FirstSeen, CompletedAt = CompletedAt,
-            ServerCompletedAt = ServerCompletedAt, BackfillAttempts = BackfillAttempts
+            ServerCompletedAt = ServerCompletedAt, BackfillAttempts = BackfillAttempts,
+            LastStatusAt = LastStatusAt, RetryAfter = RetryAfter, LastPendingAt = LastPendingAt
         };
 
         public bool ConflictsWith(Row other)
@@ -100,16 +103,61 @@ public sealed class StatsImportPlan
             static string Fill(string local, string value) =>
                 string.IsNullOrWhiteSpace(local) && !string.IsNullOrWhiteSpace(value) ? value : local;
 
-            return this with
+            var enriched = this with
             {
                 Type = Fill(Type, incoming.Type),
                 Title = Fill(Title, incoming.Title),
                 Author = Fill(Author, incoming.Author),
                 PostCreatedAt = PostCreatedAt ?? incoming.PostCreatedAt,
                 ReviewQueuedAt = ReviewQueuedAt ?? incoming.ReviewQueuedAt,
-                FirstSeen = FirstSeen == DateTimeOffset.MinValue || incoming.FirstSeen < FirstSeen ? incoming.FirstSeen : FirstSeen,
-                CompletedAt = CompletedAt ?? incoming.CompletedAt,
-                ServerCompletedAt = ServerCompletedAt ?? incoming.ServerCompletedAt
+                FirstSeen = FirstSeen == DateTimeOffset.MinValue || incoming.FirstSeen < FirstSeen ? incoming.FirstSeen : FirstSeen
+            };
+            if (CompletedAt.HasValue == incoming.CompletedAt.HasValue)
+            {
+                if (CompletedAt.HasValue)
+                {
+                    if ((incoming.ServerCompletedAt ?? incoming.CompletedAt) <= LastPendingAt) return enriched;
+                    if ((ServerCompletedAt ?? CompletedAt) <= incoming.LastPendingAt)
+                        return enriched.WithStatus(incoming);
+                }
+                // Same cycle: an older export can still supply missing metadata.
+                return enriched with
+                {
+                    LastStatusAt = LastStatusAt == null || incoming.LastStatusAt > LastStatusAt
+                        ? incoming.LastStatusAt : LastStatusAt,
+                    LastPendingAt = LastPendingAt == null || incoming.LastPendingAt > LastPendingAt
+                        ? incoming.LastPendingAt : LastPendingAt,
+                    ServerCompletedAt = ServerCompletedAt ?? incoming.ServerCompletedAt,
+                    RetryAfter = incoming.ServerCompletedAt.HasValue ? null : RetryAfter
+                };
+            }
+
+            // Older files have no transition time. They may enrich metadata but cannot
+            // replace a status confirmed by a newer monitor, especially after a re-open.
+            if (incoming.LastStatusAt == null && LastStatusAt != null) return enriched;
+            if (CompletedAt == null && incoming.ServerCompletedAt <= LastStatusAt) return enriched;
+            if (incoming.CompletedAt == null && ServerCompletedAt <= incoming.LastStatusAt)
+                return enriched.WithStatus(incoming);
+            var localStamp = LastStatusAt ?? CompletedAt ?? FirstSeen;
+            var incomingStamp = incoming.LastStatusAt ?? incoming.CompletedAt ?? incoming.FirstSeen;
+            if (incomingStamp < localStamp || (incomingStamp == localStamp && incoming.CompletedAt.HasValue))
+                return enriched;
+            return enriched.WithStatus(incoming);
+        }
+
+        private Row WithStatus(Row incoming)
+        {
+            var pending = incoming.LastPendingAt;
+            if (CompletedAt == null && (pending == null || LastStatusAt > pending))
+                pending = LastStatusAt;
+            return this with
+            {
+                LastPendingAt = incoming.CompletedAt.HasValue ? pending : null,
+                LastStatusAt = incoming.LastStatusAt,
+                CompletedAt = incoming.CompletedAt,
+                ServerCompletedAt = incoming.ServerCompletedAt,
+                BackfillAttempts = 0,
+                RetryAfter = null
             };
         }
     }

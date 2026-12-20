@@ -15,6 +15,9 @@ public sealed class SettingsStore
     public string SettingsFilePath => Path.Combine(DataDirectory, "settings.dat");
     public string? LoadWarning { get; private set; }
 
+    private bool preserveOriginal;
+    public string? RecoveryPath { get; private set; }
+
     public SettingsStore(string dataDirectory)
     {
         DataDirectory = dataDirectory;
@@ -23,8 +26,8 @@ public sealed class SettingsStore
     public Settings Load()
     {
         LoadWarning = null;
+        preserveOriginal = false;
         Directory.CreateDirectory(DataDirectory);
-        if (!File.Exists(SettingsFilePath)) return new Settings();
         try
         {
             var settings = JsonSerializer.Deserialize<Settings>(DpapiProtector.Transform(File.ReadAllBytes(SettingsFilePath), false), JsonOptions)
@@ -32,9 +35,11 @@ public sealed class SettingsStore
             ValidateProfileList(settings);
             return settings;
         }
+        catch (FileNotFoundException) { return new Settings(); }
         catch
         {
-            LoadWarning = "配置无法解密或已损坏，已加载默认值。原配置尚未覆盖；跨电脑或 Windows 账号迁移后需重新填写凭据。";
+            preserveOriginal = true;
+            LoadWarning = "配置无法读取，已加载默认值。再次保存前会将原文件保留到 data/backups。跨电脑或 Windows 账号迁移后需重新填写凭据。";
             return new Settings();
         }
     }
@@ -42,7 +47,27 @@ public sealed class SettingsStore
     public void Save(Settings settings)
     {
         ValidateProfileList(settings);
-        AtomicWrite(SettingsFilePath, DpapiProtector.Transform(JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions), true));
+        var encrypted = DpapiProtector.Transform(JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions), true);
+        if (preserveOriginal)
+        {
+            try
+            {
+                var directory = Path.Combine(DataDirectory, "backups");
+                Directory.CreateDirectory(directory);
+                if (((File.GetAttributes(directory) | File.GetAttributes(SettingsFilePath)) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("配置文件或备份目录使用了重解析点。");
+                string path = Path.Combine(directory, $"settings-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.dat");
+                File.Copy(SettingsFilePath, path, overwrite: false);
+                RecoveryPath = path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException("无法备份原配置，已停止保存。请检查 data/backups 目录权限和磁盘空间。", ex);
+            }
+        }
+        AtomicWrite(SettingsFilePath, encrypted);
+        preserveOriginal = false;
+        LoadWarning = null;
     }
 
     private static void ValidateProfileList(Settings settings)

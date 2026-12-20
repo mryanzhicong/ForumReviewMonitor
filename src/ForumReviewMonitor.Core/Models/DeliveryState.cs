@@ -7,25 +7,49 @@ namespace ForumReviewMonitor.Core.Models;
 public sealed class DeliveryState
 {
     public Dictionary<string, HashSet<long>> Delivered { get; set; } = new();
+    public Dictionary<string, Dictionary<long, DateTimeOffset>> SentAt { get; set; } = new();
+    // Older JSON and SQLite snapshots stored only the last notification per channel.
     public Dictionary<string, DateTimeOffset> LastReminder { get; set; } = new();
+
+    internal DateTimeOffset? LastSent(string channel, long id)
+    {
+        if (SentAt.TryGetValue(channel, out var times) && times.TryGetValue(id, out var sent))
+            return sent;
+        return LastReminder.TryGetValue(channel, out var legacy) ? legacy : null;
+    }
 
     public List<ReviewItem> Due(string channel, List<ReviewItem> current, int repeatMinutes, DateTimeOffset now)
     {
         Delivered.TryGetValue(channel, out var seen);
-        bool repeat = repeatMinutes > 0 && LastReminder.TryGetValue(channel, out var last) && now - last >= TimeSpan.FromMinutes(repeatMinutes);
-        return current.Where(x => repeat || seen == null || !seen.Contains(x.Id)).ToList();
+        var interval = TimeSpan.FromMinutes(repeatMinutes);
+        return current.Where(item => seen == null || !seen.Contains(item.Id) ||
+            (repeatMinutes > 0 && (LastSent(channel, item.Id) is not { } sent || now - sent >= interval))).ToList();
     }
 
     public void Mark(string channel, IEnumerable<ReviewItem> items, DateTimeOffset now)
     {
         if (!Delivered.TryGetValue(channel, out var ids)) Delivered[channel] = ids = new();
-        ids.UnionWith(items.Select(x => x.Id));
-        LastReminder[channel] = now;
+        if (!SentAt.TryGetValue(channel, out var times)) SentAt[channel] = times = new();
+        // Freeze the legacy baseline before a new item changes the channel-wide timestamp.
+        if (LastReminder.TryGetValue(channel, out var legacy) && times.Count < ids.Count)
+            foreach (long id in ids) times.TryAdd(id, legacy);
+        foreach (var item in items)
+        {
+            ids.Add(item.Id);
+            times[item.Id] = now;
+            LastReminder[channel] = now;
+        }
     }
 
     public void Prune(List<ReviewItem> current)
     {
         var ids = current.Select(x => x.Id).ToHashSet();
-        foreach (var delivered in Delivered.Values) delivered.IntersectWith(ids);
+        foreach (var (channel, delivered) in Delivered)
+        {
+            delivered.IntersectWith(ids);
+            if (SentAt.TryGetValue(channel, out var times))
+                foreach (long id in times.Keys.Where(id => !delivered.Contains(id)).ToArray()) times.Remove(id);
+            if (delivered.Count == 0) LastReminder.Remove(channel);
+        }
     }
 }

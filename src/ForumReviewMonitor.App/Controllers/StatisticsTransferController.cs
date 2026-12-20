@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -107,6 +108,66 @@ internal sealed class StatisticsTransferController(
                 _ => ErrorFormatter.SafeError(ex)
             };
             MessageBox.Show(owner, message, "导入统计", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    public async Task RetryAsync(Window owner)
+    {
+        var site = SiteProfileService.CopySite(settings.CurrentSettings);
+        try
+        {
+            site.ValidateAuthentication();
+            if (MessageBox.Show(owner, $"重新补查 {site.BaseUri} 的审核完成时间？\n\n本站已暂停或达到次数上限的记录将重新排队。本轮最多查询 5 条，其余随监控继续补查。不会发送通知。",
+                "重新补查完成时间", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            EnsureTarget(site);
+            var result = await monitoring.RunStatsTaskAsync(async ct =>
+            {
+                var service = new StatisticsService(monitoring.ForumClient, store.ReviewStats);
+                var warnings = new List<string>();
+                int reset = await service.RetryMissingAsync(site, warnings, ct);
+                return (Stats: store.ReviewStats.LoadAll(site), Reset: reset, Warnings: warnings);
+            }, committing: false, activity: "补查完成时间");
+            if (monitoring.IsExiting) return;
+            settings.SetActiveStats(result.Stats);
+            int remaining = result.Stats.Records.Count(r => r.CompletedAt.HasValue && !r.ServerCompletedAt.HasValue);
+            var message = $"已重新排队 {result.Reset} 条，本站仍有 {remaining} 条缺少服务端完成时间。";
+            report(result.Warnings.Count > 0 ? "WARN" : "INFO", $"[{site.BaseUri}] {message} {string.Join(" ", result.Warnings)}");
+            MessageBox.Show(owner, string.Join("\n", result.Warnings.Prepend(message)), "补查结果");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { if (!monitoring.IsExiting) MessageBox.Show(owner, ErrorFormatter.SafeError(ex), "补查失败"); }
+    }
+
+    public async Task ManageBackupsAsync(Window owner)
+    {
+        var site = new Settings { ForumUrl = settings.CurrentSettings.ForumUrl };
+        try
+        {
+            var copies = await monitoring.RunStatsOperationAsync(_ => store.ReviewStats.ListBackups(site), false, "读取备份");
+            EnsureTarget(site);
+            var dialog = new StatisticsBackupDialog(site.BaseUri, copies, monitoring.IsRunning) { Owner = owner };
+            if (dialog.ShowDialog() != true) return;
+            EnsureTarget(site);
+            var selected = dialog.Selected;
+            if (selected != null && monitoring.IsRunning)
+                throw new InvalidOperationException("请先停止监控，再恢复本站统计。");
+            var result = await monitoring.RunStatsOperationAsync(_ =>
+            {
+                if (selected == null) return (Path: store.ReviewStats.CreateManualBackup(site), Stats: (ReviewStats?)null);
+                string safety = store.ReviewStats.RestoreStats(site, selected, allowLegacy: selected.Legacy);
+                return (Path: safety, Stats: store.ReviewStats.LoadAll(site));
+            }, committing: true, activity: selected == null ? "创建备份" : "恢复统计");
+            if (monitoring.IsExiting) return;
+            if (result.Stats != null) settings.SetActiveStats(result.Stats);
+            string message = selected == null ? "已创建本站备份。" : "已恢复本站统计，恢复前的备份可用于撤销。";
+            report("INFO", $"[{site.BaseUri}] {message} {Path.GetFileName(result.Path)}");
+            MessageBox.Show(owner, message + "\n\n" + result.Path, "备份与恢复");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (!monitoring.IsExiting) MessageBox.Show(owner, ex is Microsoft.Data.Sqlite.SqliteException
+                ? "数据库或备份不可用，请检查文件完整性、磁盘空间和目录权限。" : ErrorFormatter.SafeError(ex), "备份与恢复");
         }
     }
 

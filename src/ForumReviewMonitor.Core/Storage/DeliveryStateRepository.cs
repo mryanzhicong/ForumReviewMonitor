@@ -12,14 +12,24 @@ public sealed class DeliveryStateRepository(SqliteDatabase database)
         var state = new DeliveryState();
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT channel, reviewable_id FROM delivered";
+            command.CommandText = """
+                SELECT d.channel, d.reviewable_id, COALESCE(d.sent_at, r.sent_at)
+                FROM delivered d LEFT JOIN reminders r ON r.channel = d.channel
+                """;
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
                 string channel = reader.GetString(0);
                 if (!state.Delivered.TryGetValue(channel, out var ids))
                     state.Delivered[channel] = ids = new();
-                ids.Add(reader.GetInt64(1));
+                long id = reader.GetInt64(1);
+                ids.Add(id);
+                if (!reader.IsDBNull(2) && SqliteDatabase.ParseTimestamp(reader.GetString(2)) is DateTimeOffset sent)
+                {
+                    if (!state.SentAt.TryGetValue(channel, out var times))
+                        state.SentAt[channel] = times = new();
+                    times[id] = sent;
+                }
             }
         }
         using (var command = connection.CreateCommand())
@@ -49,16 +59,21 @@ public sealed class DeliveryStateRepository(SqliteDatabase database)
         clear.CommandText = "DELETE FROM delivered; DELETE FROM reminders;";
         clear.ExecuteNonQuery();
 
+        using var insert = connection.CreateCommand();
+        insert.Transaction = transaction;
+        insert.CommandText = "INSERT INTO delivered (channel, reviewable_id, sent_at) VALUES ($channel, $id, $sent)";
+        var channelParam = insert.Parameters.Add("$channel", SqliteType.Text);
+        var idParam = insert.Parameters.Add("$id", SqliteType.Integer);
+        var sentParam = insert.Parameters.Add("$sent", SqliteType.Text);
+        insert.Prepare();
         foreach (var (channel, ids) in state.Delivered)
         {
+            channelParam.Value = channel;
             foreach (long id in ids)
             {
-                using var command = connection.CreateCommand();
-                command.Transaction = transaction;
-                command.CommandText = "INSERT INTO delivered VALUES ($channel, $id)";
-                command.Parameters.AddWithValue("$channel", channel);
-                command.Parameters.AddWithValue("$id", id);
-                command.ExecuteNonQuery();
+                idParam.Value = id;
+                sentParam.Value = (object?)SqliteDatabase.FormatTimestamp(state.LastSent(channel, id)) ?? DBNull.Value;
+                insert.ExecuteNonQuery();
             }
         }
 
